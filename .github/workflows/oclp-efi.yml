@@ -1,0 +1,29 @@
+name: Build OCLP EFI for MacBookAir6,2
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Download official OCLP release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo dortania/OpenCore-Legacy-Patcher -p "OpenCore-Patcher-GUI.app.zip"
+          unzip -q OpenCore-Patcher-GUI.app.zip
+
+      - name: Build OpenCore EFI for MacBookAir6,2
+        run: |
+          ./OpenCore-Patcher.app/Contents/MacOS/OpenCore-Patcher --build --model MacBookAir6,2 | tee build.log
+          EFI_DIR=$(find /var/folders /tmp "$PWD" "$HOME/Library" -type d -path "*/OpenCore-Build/EFI" 2>/dev/null | head -n 1)
+          echo "Found EFI at: $EFI_DIR"
+          test -n "$EFI_DIR"
+          mkdir -p out
+          cp -R "$EFI_DIR" out/EFI
+
+      - name: Upload EFI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MacBookAir6_2-OCLP-EFI
+          path: out/EFI
