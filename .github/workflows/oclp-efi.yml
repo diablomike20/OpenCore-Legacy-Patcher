@@ -4,19 +4,26 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Download official OCLP release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download --repo dortania/OpenCore-Legacy-Patcher -p "OpenCore-Patcher-GUI.app.zip"
-          unzip -q OpenCore-Patcher-GUI.app.zip
+          if gh release download --repo dortania/OpenCore-Legacy-Patcher -p "OpenCore-Patcher-GUI.app.zip" 2>/dev/null; then
+            unzip -q OpenCore-Patcher-GUI.app.zip
+          else
+            gh release download --repo dortania/OpenCore-Legacy-Patcher -p "OpenCore-Patcher.pkg"
+            pkgutil --expand-full OpenCore-Patcher.pkg pkg_out
+            APP_PATH=$(find pkg_out -maxdepth 4 -name "OpenCore-Patcher.app" -type d | head -n 1)
+            cp -R "$APP_PATH" ./OpenCore-Patcher.app
+          fi
+          xattr -cr ./OpenCore-Patcher.app
 
       - name: Build OpenCore EFI for MacBookAir6,2
         run: |
           ./OpenCore-Patcher.app/Contents/MacOS/OpenCore-Patcher --build --model MacBookAir6,2 | tee build.log
-          EFI_DIR=$(find /var/folders /tmp "$PWD" "$HOME/Library" -type d -path "*/OpenCore-Build/EFI" 2>/dev/null | head -n 1)
+          EFI_DIR=$(find "${TMPDIR:-/tmp}" /var/folders /tmp "$PWD" "$HOME/Library" -type d -path "*/OpenCore-Build/EFI" 2>/dev/null | head -n 1)
           echo "Found EFI at: $EFI_DIR"
           test -n "$EFI_DIR"
           mkdir -p out
